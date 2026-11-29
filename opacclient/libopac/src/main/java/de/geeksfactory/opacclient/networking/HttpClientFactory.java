@@ -45,7 +45,9 @@ import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import javax.net.ssl.SSLContext;
@@ -56,6 +58,8 @@ import javax.net.ssl.X509TrustManager;
 
 import okhttp3.CipherSuite;
 import okhttp3.ConnectionSpec;
+import okhttp3.Cookie;
+import okhttp3.CookieJar;
 import okhttp3.HttpUrl;
 import okhttp3.Interceptor;
 import okhttp3.JavaNetCookieJar;
@@ -204,6 +208,53 @@ public class HttpClientFactory {
         builder.connectTimeout(timeout, TimeUnit.SECONDS);
         builder.readTimeout(timeout, TimeUnit.SECONDS);
         builder.writeTimeout(timeout, TimeUnit.SECONDS);
+        builder.addNetworkInterceptor(new LoggingInterceptor());
+        builder.cookieJar(
+                new CookieJar() {
+                    // Speicher für Cookies im RAM (sortiert nach Hostnamen)
+                    private final Map<String, List<Cookie>> cookieStore = new HashMap<>();
+
+                    // Speichert empfangene Cookies aus der Server-Antwort (Set-Cookie Header)
+                    @Override
+                    public void saveFromResponse(HttpUrl url, List<Cookie> respCookies) {
+                        List<Cookie> oldCookies = cookieStore.get(url.host());
+                        if (oldCookies == null) {
+                            cookieStore.put(url.host(), respCookies);
+                        } else {
+                            cookieStore.put(url.host(), mergeCookies(oldCookies, respCookies));
+                        }
+                    }
+
+                    // Lädt gespeicherte Cookies für den nächsten Request (Cookie Header)
+                    @Override
+                    public List<Cookie> loadForRequest(HttpUrl url) {
+                        List<Cookie> cookies = cookieStore.get(url.host());
+                        if (cookies == null) {
+                            cookies = new ArrayList<Cookie>();
+                        } else {
+                            return cookies;
+                        }
+                        return cookies;
+                    }
+
+                    private List<Cookie> mergeCookies(List<Cookie> clb, List<Cookie> cla) {
+                        // 1. beide Listen in Map putten, damit keine doppelten vorkommen
+                        Map<String, Cookie> mb = new HashMap<>();
+                        for (Cookie cookie : clb) {
+                            mb.put(cookie.name(), cookie);
+                        }
+                        for (Cookie cookie : cla) {
+                            mb.put(cookie.name(), cookie);
+                        }
+                        // 2. dann in List übertragen
+                        List<Cookie> cl = new ArrayList<>();
+                        for (Map.Entry<String, Cookie> e : mb.entrySet()) {
+                            cl.add(e.getValue());
+                        }
+                        return cl;
+                    }
+                }
+        );
 
         if (customssl && ssl_store_path != null) {
             try {

@@ -192,16 +192,17 @@ public abstract class OkHttpBaseApi extends BaseApi {
         Request request = requestbuilder.post(data).build();
 
         try {
-            OkHttpClient c = timeout != null ? http_client.newBuilder()
+            OkHttpClient c = ((timeout != null) ? http_client.newBuilder()
                     .callTimeout(timeout, TimeUnit.SECONDS)
                     .readTimeout(timeout, TimeUnit.SECONDS)
                     .connectTimeout(timeout, TimeUnit.SECONDS)
                     .writeTimeout(timeout, TimeUnit.SECONDS)
-                    .build() : http_client;
+                    .build() : http_client);
             Response response = c.newCall(request).execute();
 
             if (!ignore_errors && response.code() >= 400) {
-                throw new NotReachableException(response.message());
+                String msg = "code = " + response.code() + ", url = " + url + ", message = " + response.message();
+                throw new NotReachableException(msg);
             }
 
             return readBody(response, encoding);
@@ -250,6 +251,65 @@ public abstract class OkHttpBaseApi extends BaseApi {
                 .header("Accept", "*/*")
                 .header("User-Agent", getUserAgent())
                 .head()
+                .build();
+
+        try {
+            Response response = http_client.newCall(request).execute();
+
+            if (response.code() == 405) {
+                request = request.newBuilder().get().build();
+                response = http_client.newCall(request).execute();
+            }
+            if (!ignore_errors && response.code() >= 400) {
+                throw new NotReachableException(response.message());
+            }
+
+            return response;
+        } catch (javax.net.ssl.SSLPeerUnverifiedException e) {
+            logHttpError(e);
+            throw new SSLSecurityException(e.getMessage());
+        } catch (javax.net.ssl.SSLException e) {
+            // Can be "Not trusted server certificate" or can be a
+            // aborted/interrupted handshake/connection
+            if (e.getMessage().contains("timed out")
+                    || e.getMessage().contains("reset by")) {
+                logHttpError(e);
+                throw new NotReachableException(e.getMessage());
+            } else {
+                logHttpError(e);
+                throw new SSLSecurityException(e.getMessage());
+            }
+        } catch (InterruptedIOException e) {
+            logHttpError(e);
+            throw new NotReachableException(e.getMessage());
+        } catch (UnknownHostException e) {
+            throw new NotReachableException(e.getMessage());
+        } catch (IOException e) {
+            if (e.getMessage() != null
+                    && e.getMessage().contains("Request aborted")) {
+                logHttpError(e);
+                throw new NotReachableException(e.getMessage());
+            } else {
+                throw e;
+            }
+        }
+    }
+
+    /**
+     * Perform a HTTP HEAD request to a given URL. Falls back to GET if HEAD is unsupported.
+     *
+     * @param url           URL to fetch
+     * @param ignore_errors If true, status codes above 400 do not raise an exception
+     * @return              Response
+     * @throws NotReachableException Thrown when server returns a HTTP status code greater or equal
+     *                               than 400.
+     */
+    public Response httpGetHead(String url, boolean ignore_errors) throws IOException {
+        Request request = new Request.Builder()
+                .url(cleanUrl(url))
+                .header("Accept", "*/*")
+                .header("User-Agent", getUserAgent())
+                .get()
                 .build();
 
         try {
