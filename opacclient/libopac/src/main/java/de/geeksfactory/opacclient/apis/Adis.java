@@ -837,6 +837,8 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
             if (value.contains("hier klicken") || value.startsWith("zur ") ||
                     desc.contains("URL")) {
                 res.addDetail(new Detail(desc, tr.child(1).select("a").first().absUrl("href")));
+            } else if("Kopierlink".equals(value)) {
+                // nicht in Detail übernehmen, unnützt
             } else if("Zitierlink".equals(value)) {
                 // nicht in Detail übernehmen, unnützt
             } else {
