@@ -433,8 +433,11 @@
         <item quantity="one">@string/mediatype_dvd</item>
         <item quantity="other">DVDs</item>
     </plurals>
-    <plurals name="mediatype_BLUERAY">
+    <plurals name="mediatype_BLURAY">
         <item quantity="one">@string/mediatype_bluray</item>
         <item quantity="other">Blue-rays</item>
     </plurals>
+    <string name="starred_header_branch_none">Keine %1$s in %2$s</string>
+    <string name="starred_header_none">Keine %1$s</string>
+    <string name="starred_header_without_branch_none">Keine %1$s ohne Zweigstelle</string>
 </resources>

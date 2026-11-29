@@ -11,7 +11,7 @@ public enum EnumFilterMediaType {
     BOOK(SearchResult.MediaType.BOOK, R.id.action_filter_mediatype_book),
     CD(SearchResult.MediaType.CD, R.id.action_filter_mediatype_cd),
     DVD(SearchResult.MediaType.DVD, R.id.action_filter_mediatype_dvd),
-    BLUERAY(SearchResult.MediaType.BLURAY, R.id.action_filter_mediatype_blueray);
+    BLUERAY(SearchResult.MediaType.BLURAY, R.id.action_filter_mediatype_bluray);
 
 
     final private SearchResult.MediaType mediaType;

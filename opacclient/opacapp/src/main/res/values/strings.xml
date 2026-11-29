@@ -403,17 +403,20 @@
         <item quantity="one">@string/mediatype_dvd</item>
         <item quantity="other">DVDs</item>
     </plurals>
-    <plurals name="mediatype_BLUERAY">
+    <plurals name="mediatype_BLURAY">
         <item quantity="one">@string/mediatype_bluray</item>
         <item quantity="other">Blu-Ray Discs</item>
     </plurals>
 
     <string name="starred_header">%1$d %2$s</string>
     <string name="starred_header_sort">%1$d %2$s, sorted %3$s %4$s</string>
+    <string name="starred_header_none">No %1$s</string>
     <string name="starred_header_branch">%1$d %2$s in %3$s</string>
     <string name="starred_header_branch_sort">%1$d %2$s in %3$s, sorted %4$s %5$s</string>
+    <string name="starred_header_branch_none">No %1$s in %2$s</string>
     <string name="starred_header_without_branch">%1d %2$s without branch</string>
     <string name="starred_header_without_branch_sort">%1$d %2$s without branch, sorted %3$s %4$s</string>
+    <string name="starred_header_without_branch_none">No %1$s without branch</string>
 
     <string name="starred_remove_all">Remove all</string>
     <string name="starred_remove_all_sure">Remove all?</string>

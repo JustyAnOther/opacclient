@@ -612,9 +612,6 @@ public class StarredFragment extends Fragment implements
 
         // Loader restarten
         getActivity().getSupportLoaderManager().restartLoader(LOADER_ID, null, this);
-
-        // Header aktualisieren
-        // updateHeader(); unnötig, wird via onLoadFinished aufgerufen
     }
 
     @Override
@@ -625,7 +622,8 @@ public class StarredFragment extends Fragment implements
     }
 
     private void refreshViewAfterChange() {
-        updateHeader(); // Notwendig? Oder wird das wird via onLoadFinished aufgerufen
+        // updateHeader();
+        // Notwendig? Oder wird das via onLoadFinished aufgerufen
         getActivity().invalidateOptionsMenu();
         LoaderManager.getInstance(this).restartLoader(LOADER_ID, null, this);
     }
@@ -786,10 +784,16 @@ public class StarredFragment extends Fragment implements
     public void onLoadFinished(Loader<Cursor> loader, Cursor cursor) {
         logDebug("onCreateLoader- cursor.getCount() = %d", cursor.getCount());
         adapter.swapCursor(cursor);
-        if (cursor.getCount() == 0) {
+        if ((cursor.getCount() == 0)
+                &&(currentFilterMediaType == null)
+                &&(currentFilterBranchId == FILTER_BRANCH_ALL)) {
+            // keine Favoriten und keine Filter -> welcome-Message anzeigen
             tvWelcome.setVisibility(View.VISIBLE);
         } else {
+            // Filter gesetzt oder Favoriten vorhanden
+            // -> Welcome-Message nicht anzeigen
             tvWelcome.setVisibility(View.GONE);
+            // und Header updaten
             updateHeader();
         }
     }
@@ -826,14 +830,18 @@ public class StarredFragment extends Fragment implements
 
         String text = null;
         if (currentFilterBranchId == FILTER_BRANCH_ALL) {
-            if (currentSortOption == null) {
+            if (countItems == 0) {
+                text = getString(R.string.starred_header_none, mediatypeName);
+            } else if (currentSortOption == null) {
                 text = getString(R.string.starred_header, countItems, mediatypeName);
             } else {
                 text = getString(R.string.starred_header_sort, countItems, mediatypeName
                         , sortColumnText, sortDirectionText);
             }
         } else if (currentFilterBranchId == FILTER_BRANCH_NONE) {
-            if (currentSortOption == null) {
+            if (countItems == 0) {
+                text = getString(R.string.starred_header_without_branch_none, mediatypeName);
+            } else if (currentSortOption == null) {
                 text = getString(R.string.starred_header_without_branch_sort, countItems
                         ,mediatypeName, sortColumnText, sortDirectionText);
             } else {
@@ -847,7 +855,9 @@ public class StarredFragment extends Fragment implements
                 logError("No Branch for bib=%s branchId=%d", bib, currentFilterBranchId);
                 return;
             }
-            if (currentSortOption == null) {
+            if (countItems == 0) {
+                text = getString(R.string.starred_header_branch_none, mediatypeName, branch.getName());
+            } else if (currentSortOption == null) {
                 text = getString(R.string.starred_header_branch, countItems, mediatypeName,
                         branch.getName());
             } else {

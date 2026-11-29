@@ -62,7 +62,7 @@
                 android:title="@string/mediatype_dvd">
             </item>
             <item
-                android:id="@+id/action_filter_mediatype_blueray"
+                android:id="@+id/action_filter_mediatype_bluray"
                 android:visible="true"
                 android:checkable="false"
                 android:checked="false"
