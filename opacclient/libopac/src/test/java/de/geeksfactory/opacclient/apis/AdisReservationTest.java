@@ -73,7 +73,7 @@ public class AdisReservationTest extends BaseHtmlTest {
     public String testReservationStep1() throws OpacApi.OpacErrorException, JSONException,
             IOException {
         String html = readResource(DIR + file + "_1.html");
-        doReturn(Jsoup.parse(html)).when(adis).htmlPost(anyString(), any(List.class));
+        doReturn(Jsoup.parse(html)).when(adis).htmlPost(anyString(), any(List.class), false);
         OpacApi.ReservationResult result = adis.reservation(item, null, 0, null);
         assertEquals(result.status, OpacApi.MultiStepResult.Status.SELECTION_NEEDED);
         assertTrue(result.selection.size() > 0);
@@ -85,7 +85,7 @@ public class AdisReservationTest extends BaseHtmlTest {
             throws OpacApi.OpacErrorException, JSONException,
             IOException {
         String html = readResource(DIR + file + "_1.html");
-        doReturn(Jsoup.parse(html)).when(adis).htmlPost(anyString(), any(List.class));
+        doReturn(Jsoup.parse(html)).when(adis).htmlPost(anyString(), any(List.class), false);
         OpacApi.ReservationResult result = adis.reservation(item, null, 0, selection);
         assertEquals(result.status, OpacApi.MultiStepResult.Status.SELECTION_NEEDED);
         assertTrue(result.selection.size() == 2);
@@ -99,7 +99,7 @@ public class AdisReservationTest extends BaseHtmlTest {
             throws OpacApi.OpacErrorException, JSONException,
             IOException {
         String html = readResource(DIR + file + "_2.html");
-        doReturn(Jsoup.parse(html)).when(adis).htmlPost(anyString(), any(List.class));
+        doReturn(Jsoup.parse(html)).when(adis).htmlPost(anyString(), any(List.class), false);
         OpacApi.ReservationResult result = adis.reservation(item, null, 0, selection);
         System.out.println(result.status);
     }

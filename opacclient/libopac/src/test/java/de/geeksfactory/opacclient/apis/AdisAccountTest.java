@@ -14,11 +14,14 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import de.geeksfactory.opacclient.i18n.DummyStringProvider;
 import de.geeksfactory.opacclient.objects.LentItem;
 import de.geeksfactory.opacclient.objects.ReservedItem;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -64,6 +67,15 @@ public class AdisAccountTest extends BaseHtmlTest {
             assertTrue(item.getDeadline().isAfter(new LocalDate(2010, 1, 1))); // sensible dates
             assertNotNull(item.getId());
         }
+    }
+
+    @Test
+    public void testSearchResultMatcherId() {
+        Pattern patId = Pattern.compile("&sp=S([^&]+)");
+        final String href = "https://stadtbibliothek-stuttgart.de:443/aDISWeb/app/opac?sp=SOPAC&sp=SAK02360678";
+        Matcher matcher = patId.matcher(href);
+        assertTrue(matcher.find());
+        assertEquals("AK02360678", matcher.group(1));
     }
 
     @Test

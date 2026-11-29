@@ -13,6 +13,7 @@ import org.jsoup.select.Elements;
 
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.net.HttpCookie;
 import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -51,6 +52,7 @@ import de.geeksfactory.opacclient.searchfields.SearchField;
 import de.geeksfactory.opacclient.searchfields.SearchQuery;
 import de.geeksfactory.opacclient.searchfields.TextSearchField;
 import okhttp3.FormBody;
+import okhttp3.Response;
 
 public class Adis extends OkHttpBaseApi implements OpacApi {
 
@@ -150,23 +152,29 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         return parseHtml(methodName, url, html);
     }
 
-    public Document htmlPost(String url, List<NameValuePair> data)
+    public Document htmlPost(String url, List<NameValuePair> data, boolean addJessionidToUrl)
             throws IOException {
         final String methodName = "htmlPost";
 
-        boolean rcf = false;
+        // befindet sich requestCount in data?
+        boolean rcf = false;    // zunächst Default: Nein
         for (NameValuePair nv : data) {
             if (nv.getName().equals("requestCount")) {
+                // Ja
                 rcf = true;
                 break;
             }
         }
-        logInfo("%s %s - %s", methodName, s_requestCount, url);
-        if (!rcf) {
+        if (rcf) {
+            logInfo("%s - %s", methodName, url);
+        } else {
+            logInfo("%s %s - %s", methodName, s_requestCount, url);
+            // requestCount aus s_requestCount setzen/überschreiben
             data.add(new BasicNameValuePair("requestCount", s_requestCount + ""));
         }
 
-        if (LOGGER.isLoggable(Level.INFO)) {
+        // Logging von $Toolbar
+        if (LOGGER.isLoggable(Level.FINE)) {
             StringBuffer sb = new StringBuffer();
             for (NameValuePair nv : data) {
                 if (nv.getName().startsWith("$Toolbar")) {
@@ -184,19 +192,31 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
             }
         }
 
+        // data in FormBody(.Builder) übernehmen
         FormBody.Builder builder = new FormBody.Builder();
         for (NameValuePair nvp : data) {
             builder.add(nvp.getName(), nvp.getValue());
         }
 
+        addJessionidToUrl = false;
+        if (addJessionidToUrl) {
+            url += ";jsessionid=";
+            url += s_sid;
+        } else {
+            if (url.contains("%s")) {
+                url = String.format(url, "/_" + s_sid);
+            }
+        }
         String html = httpPost(url, builder.build(), getDefaultEncoding());
 
+        // html-String nach Jsoup-Document parsen
         return parseHtml(methodName, url, html);
     }
 
     private Document parseHtml(String methodName, String url, String html) {
         Document doc = Jsoup.parse(html);
 
+        // title und h1-Überschrift loggen
         if (LOGGER.isLoggable(Level.INFO)) {
             Elements elements = doc.select("title");
             String title = ( (elements.size() > 0) ? elements.first().text(): "-");
@@ -205,6 +225,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
             logInfo("%s Result - title/h1: %s/%s", methodName, title, h1);
         }
 
+        // s_requestCount aus Antwort setzen
         setRequestCount(doc);
 
         doc.setBaseUri(url);
@@ -225,11 +246,64 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         return false;
     }
 
+    private boolean find_sid(Response response) {
+        List<HttpCookie> cookies = new ArrayList<>();
+        List<String> setCookies = response.headers("set-cookie");
+        if ((setCookies != null) && !setCookies.isEmpty()) {
+            logInfo("find_sid - setCookies = %s", setCookies);
+            for (String cookie : setCookies) {
+                logInfo("find_sid - cookie = %s", cookie);
+                String[] ca = cookie.split("[;= ]");
+                for (String c : ca) {
+                    logFine("split: %s", c);
+                }
+                cookies.addAll(HttpCookie.parse(cookie));
+            }
+        }
+        for (HttpCookie c: cookies ) {
+            logInfo("find_sid - HttpCookie = %s", c);
+            if ("_sid".equals(c.getName())) {
+                s_sid = c.getValue();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void logFineHeader(Response response) {
+        if ((response != null) && LOGGER.isLoggable(Level.FINE)) {
+            for (String name : response.headers().names()) {
+                StringBuilder sb = new StringBuilder("_start() - ");
+                String value = response.header(name);
+                sb.append(name);
+                sb.append("=");
+                if (value == null) {
+                    sb.append("null");
+                } else {
+                    sb.append(value);
+                }
+                logFine(sb.toString());
+            }
+        }
+    }
+
     private void _start() throws IOException, OpacErrorException {
         try {
             s_requestCount = -1;
             s_exts = null;
             s_service = null;
+            logInfo("_start - opac_url = %s, startparams = %s", opac_url, data.getString("startparams"));
+            final String url = "https://stadtbibliothek-stuttgart.de/aDISWeb/app/opac";
+            Response response = httpGetHead(url, true);
+            if (response != null) {
+                logFineHeader(response);
+                find_sid(response);
+            }
+
+            String html = response.body().string();
+            Document doc = parseHtml("_start", url, html);
+            /*
+            LOGGER.info("startparams = " + data.getString("startparams"));
             Document doc = htmlGet(opac_url + "?" + data.getString("startparams"));
 
             if (doc.select(".msgpage").size() > 0) {
@@ -253,9 +327,10 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                 Matcher objid_matcher = padSid.matcher(navitem.attr("href"));
                 if (objid_matcher.matches()) {
                     s_sid = objid_matcher.group(1);
+                    LOGGER.info("s_sid from matcher = " + s_sid);
                 }
             }
-
+            */
 
             // Old OPACs (eg Nürnberg in Dec 21) have an <a> link to the account form
             // New OPACs (eg Zürich in Dec 21) have a button instead
@@ -294,7 +369,8 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                 s_exts = Collections.singletonList("SS6");
             }
 
-        } catch (JSONException e) {
+        } catch (Exception e) {
+//        } catch (JSONException e) {
             throw new RuntimeException(e);
         }
         super.start();
@@ -311,7 +387,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
 
     private Document getAdvancedSearchDoc() throws IOException {
         if (advancedSearchFormBody != null) {
-            return htmlPost(opac_url + ";jsessionid=" + s_sid, advancedSearchFormBody);
+            return htmlPost(opac_url, advancedSearchFormBody, true);
         } else {
             return htmlGet(opac_url + ";jsessionid=" + s_sid + "?service="
                     + s_service + getSpParams());
@@ -414,8 +490,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                     stringProvider.getString(StringProvider.NO_CRITERIA_INPUT));
         }
 
-        Document docresults = htmlPost(opac_url + ";jsessionid=" + s_sid,
-                nvpairs);
+        Document docresults = htmlPost(opac_url, nvpairs, true);
 
         return parse_search_wrapped(docresults, 1);
     }
@@ -465,7 +540,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
             nvpairs.add(new BasicNameValuePair(name + ".x", "1"));
             nvpairs.add(new BasicNameValuePair(name + ".y", "1"));
 
-            doc  = htmlPost(opac_url + ";jsessionid=" + s_sid, nvpairs);
+            doc  = htmlPost(opac_url, nvpairs, true);
 
             try {
                 return parse_search(doc, page);
@@ -528,32 +603,25 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
             throw new SingleResultFound();
         }
 
+        // Selectoren festlegen
+        final String selector_row = ".rList li.rList_even, .rList li.rList_odd";
+        final String selector_link = ".rList_titel a";
+        final String selector_text = ".rList_name";
+        final String selector_img = ".rlist_icon img, .rList_titel img, .rList_medium .icon, .rList_availability .icon, .rList_img img";
+        final String selector_num = ".rList_num";
+
+        // Pattern für Id und Zähler initialisieren
         Pattern patId = Pattern
-                .compile("javascript:.*htmlOnLink\\('([0-9A-Za-z]+)'\\)");
-
+//                .compile("javascript:.*htmlOnLink\\('([0-9A-Za-z]+)'\\)");
+                .compile("&sp=S([^&]+)");
         int nr = 1;
-
-        String selector_row, selector_link, selector_img, selector_num, selector_text;
-        if (doc.select("table.rTable_table tbody").size() > 0) {
-            selector_row = "table.rTable_table tbody tr";
-            selector_link = ".rTable_td_text a";
-            selector_text = ".rList_name";
-            selector_img = ".rTable_td_img img, .rTable_td_text img";
-            selector_num = "tr td:first-child";
-        } else {
-            // New version, e.g. Berlin
-            selector_row = ".rList li.rList_li_even, .rList li.rList_li_odd";
-            selector_link = ".rList_titel a";
-            selector_text = ".rList_name";
-            selector_img = ".rlist_icon img, .rList_titel img, .rList_medium .icon, .rList_availability .icon, .rList_img img";
-            selector_num = ".rList_num";
-        }
+        // Schleife über alle Treffern/rows (an Hand selector_row)
         for (Element tr : doc.select(selector_row)) {
             SearchResult res = new SearchResult();
 
-            Element innerele = tr.select(selector_link).first();
-            innerele.select("img").remove();
-            String descr = innerele.html();
+            Element innerElem = tr.select(selector_link).first();
+            innerElem.select("img").remove();
+            String descr = innerElem.html();
 
             for (Element n : tr.select(selector_text)) {
                 String t = n.text().replace("\u00a0", " ").trim();
@@ -570,8 +638,9 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                 res.setNr(nr);
             }
 
-            Matcher matcher = patId.matcher(tr.select(selector_link).first().attr("href"));
-            if (matcher.matches()) {
+            final String href = innerElem.attr("href");
+            Matcher matcher = patId.matcher(href);
+            if (matcher.find()) {
                 res.setId(page + "!" + matcher.group(1));
             }
 
@@ -621,11 +690,15 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
     @Override
     public void init(Library library, HttpClientFactory httpClientFactory, boolean debug) {
         super.init(library, httpClientFactory, debug);
+        super.setHttpLoggingEnabled(true);
         this.library = library;
         this.data = library.getData();
         try {
             this.opac_url = data.getString("baseurl");
-            logInfo("%s - this.opac_url = %s", "init", this.opac_url);
+            logInfo("%s - baseurl = %s, startparams = %s", "init",  opac_url, data.getString("startparams"));
+            this.opac_url = "https://stadtbibliothek-stuttgart.de/aDISWeb%s/app";
+            // s.opac_url = "https://stadtbibliothek-stuttgart.de/aDISWeb/_" + s_sid + "/app";
+            logInfo("%s - this.opac_url = %s", "init",  opac_url);
         } catch (JSONException e) {
             throw new RuntimeException(e);
         }
@@ -665,8 +738,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                 p = s_lastpage - 1;
             }
 
-            Document docresults = htmlPost(opac_url + ";jsessionid=" + s_sid,
-                    nvpairs);
+            Document docresults = htmlPost(opac_url, nvpairs, true);
             res = parse_search_wrapped(docresults, p);
         }
         return res;
@@ -706,9 +778,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                 nvpairs.remove((int) indexes.get(j));
             }
             nvpairs.add(new BasicNameValuePair("selected", "ZTEXT       " + id));
-            doc = htmlPost(opac_url + ";jsessionid=" + s_sid, nvpairs);
-            doc = htmlPost(opac_url + ";jsessionid=" + s_sid, nvpairs);
-            // Yep, two times.
+            doc = htmlPost(opac_url, nvpairs, true);
         }
 
         reset(doc);
@@ -717,8 +787,8 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
     }
 
     private void reset(Document doc) throws IOException, OpacErrorException {
-        // performs a "reset", i.e. goes back from a detail page to the first page of the results
-        // list
+        // performs a "reset",
+        //  i.e. goes back from a detail page to the first page of the results list
         List<NameValuePair> nvpairs;
         updatePageform(doc);
 
@@ -727,14 +797,14 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         String name = getNameToolbarTrefferListe(doc);
         nvpairs.add(new BasicNameValuePair(name + ".x", "1"));
         nvpairs.add(new BasicNameValuePair(name + ".y", "1"));
-        parse_search_wrapped(htmlPost(opac_url + ";jsessionid=" + s_sid, nvpairs), 1);
+        parse_search_wrapped(htmlPost(opac_url, nvpairs, true), 1);
 
         // Reset step 2: go back to first page
         nvpairs = s_pageform;
         name = getNameToolbarFirstPage(doc);
         nvpairs.add(new BasicNameValuePair(name + ".x", "1"));
         nvpairs.add(new BasicNameValuePair(name + ".y", "1"));
-        parse_search_wrapped(htmlPost(opac_url + ";jsessionid=" + s_sid, nvpairs), 1);
+        parse_search_wrapped(htmlPost(opac_url, nvpairs, true), 1);
     }
 
     /**
@@ -950,9 +1020,9 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         }
         nvpairs.add(new BasicNameValuePair("selected", "ZTEXT       "
                 + item.getReservation_info()));
-        htmlPost(opac_url + ";jsessionid=" + s_sid, nvpairs);
-        doc = htmlPost(opac_url + ";jsessionid=" + s_sid, nvpairs); // Yep, two
-        // times.
+        htmlPost(opac_url, nvpairs, true);
+        // Yep, two times -Immernoch?
+        doc = htmlPost(opac_url, nvpairs, true);
 
         List<NameValuePair> form = new ArrayList<>();
         for (Element input : doc.select("input, select")) {
@@ -967,7 +1037,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                         .attr("value")));
             }
         }
-        doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+        doc = htmlPost(opac_url, form, true);
         if (doc.select(".message h1, .msgpage h1").size() > 0) {
             String msg = doc.select(".message h1, .msgpage h1").text().trim();
             res = new ReservationResult(MultiStepResult.Status.ERROR, msg);
@@ -980,7 +1050,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                             .attr("value")));
                 }
             }
-            doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+            doc = htmlPost(opac_url, form, true);
         } else {
             try {
                 doc = handleLoginForm(doc, account);
@@ -1071,7 +1141,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                                     input.attr("value")));
                         }
                     }
-                    doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+                    doc = htmlPost(opac_url, form, true);
                     if (!msg.contains("Reservation ist erfolgt")) {
                         res = new ReservationResult(
                                 MultiStepResult.Status.ERROR, msg);
@@ -1093,7 +1163,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                     form.add(new BasicNameValuePair("textButton",
                             "Reservation abschicken"));
                     res = new ReservationResult(MultiStepResult.Status.OK);
-                    doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+                    doc = htmlPost(opac_url, form, true);
 
                     String buttonText = doc.select("input[name=textButton]")
                             .attr("value");
@@ -1120,7 +1190,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                             }
                             form.add(new BasicNameValuePair("textButton",
                                     doc.select("input[name=textButton]").first().attr("value")));
-                            doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+                            doc = htmlPost(opac_url, form, true);
                         }
                     }
 
@@ -1142,7 +1212,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                                         .attr("name"), input.attr("value")));
                             }
                         }
-                        doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+                        doc = htmlPost(opac_url, form, true);
                         // Reservation || Der Bestellwunsch (Munich)
                         if (!msg.contains(" ist erfolgt")) {
                             res = new ReservationResult(
@@ -1163,7 +1233,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                                         .attr("name"), input.attr("value")));
                             }
                         }
-                        doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+                        doc = htmlPost(opac_url, form, true);
                         if (!msg.contains("Reservation ist erfolgt")) {
                             res = new ReservationResult(
                                     MultiStepResult.Status.ERROR, msg);
@@ -1220,7 +1290,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                 return doc;
             }
             form.add(new BasicNameValuePair(button.attr("name"), button.attr("value")));
-            doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+            doc = htmlPost(opac_url, form, true);
         }
 
         // Reset
@@ -1234,6 +1304,8 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
     }
 
     void updatePageform(Document doc) {
+        s_pageform = extractForm(doc);
+        /*
         s_pageform = new ArrayList<>();
         for (Element input : doc.select("input, select")) {
             if (!"image".equals(input.attr("type"))
@@ -1245,7 +1317,24 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                         .attr("value")));
             }
         }
+         */
     }
+
+    private ArrayList<NameValuePair> extractForm(Document doc) {
+        ArrayList<NameValuePair> form = new ArrayList<>();
+        for (Element input : doc.select("input, select")) {
+            if (!"image".equals(input.attr("type"))
+                    && !"submit".equals(input.attr("type"))
+                    && !"checkbox".equals(input.attr("type"))
+                    && !"".equals(input.attr("name"))) {
+                if (input.attr("value").equals("")) continue;
+                form.add(new BasicNameValuePair(input.attr("name"), input
+                        .attr("value")));
+            }
+        }
+        return form;
+    }
+
 
     @Override
     public ProlongResult prolong(String media, Account account, int useraction,
@@ -1295,7 +1384,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                 if (disabled) {
                     form.add(new BasicNameValuePair("$Toolbar_0.x", "1"));
                     form.add(new BasicNameValuePair("$Toolbar_0.y", "1"));
-                    htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+                    htmlPost(opac_url, form, true);
                     return new ProlongResult(Status.ERROR, tr.child(4).text().trim());
                 }
             }
@@ -1305,7 +1394,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         String buttonName = doc.select("input[value=Markierte Titel verlängern]").attr("name");
         form.add(new BasicNameValuePair(!"".equals(buttonName) ? buttonName : "textButton$1",
                 "Markierte Titel verlängern"));
-        doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+        doc = htmlPost(opac_url, form, true);
 
         form = new ArrayList<>();
         for (Element input : doc.select("input, select")) {
@@ -1319,7 +1408,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         }
         form.add(new BasicNameValuePair("$Toolbar_0.x", "1"));
         form.add(new BasicNameValuePair("$Toolbar_0.y", "1"));
-        htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+        htmlPost(opac_url, form, true);
 
         return new ProlongResult(Status.OK);
     }
@@ -1363,7 +1452,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         String buttonName = doc.select("input[value=Markierte Titel verlängern]").attr("name");
         form.add(new BasicNameValuePair(!"".equals(buttonName) ? buttonName : "textButton$1",
                 "Markierte Titel verlängern"));
-        doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+        doc = htmlPost(opac_url, form, true);
 
         List<Map<String, String>> result = new ArrayList<>();
         for (Element tr : doc.select(".rTable_div tbody tr")) {
@@ -1388,7 +1477,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         }
         form.add(new BasicNameValuePair("$Toolbar_0.x", "1"));
         form.add(new BasicNameValuePair("$Toolbar_0.y", "1"));
-        htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+        htmlPost(opac_url, form, true);
 
         return new ProlongAllResult(Status.OK, result);
     }
@@ -1452,7 +1541,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         String buttonName = doc.select("input[value=Markierte Titel löschen]").attr("name");
         form.add(new BasicNameValuePair(!"".equals(buttonName) ? buttonName : "textButton$0",
                 "Markierte Titel löschen"));
-        doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+        doc = htmlPost(opac_url, form, true);
 
         form = new ArrayList<>();
         for (Element input : doc.select("input, select")) {
@@ -1466,7 +1555,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         }
         form.add(new BasicNameValuePair("$Toolbar_0.x", "1"));
         form.add(new BasicNameValuePair("$Toolbar_0.y", "1"));
-        htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+        htmlPost(opac_url, form, true);
 
         return new CancelResult(Status.OK);
     }
@@ -1478,7 +1567,8 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                     + s_service + getSpParams("SBK"));
         } else {
             logInfo("%s - url %s, jessionid %s", "login", opac_url, s_sid);
-            doc = htmlPost(opac_url + ";jsessionid=" + s_sid, accountFormBody);
+            //c = htmlPost("https://stadtbibliothek-stuttgart.de/aDISWeb/_" + s_sid + "/app", accountFormBody, false);
+            doc = htmlPost(opac_url, accountFormBody, false);
         }
         doc = handleLoginForm(doc, account);
         return doc;
@@ -1487,6 +1577,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
     @Override
     public AccountData account(Account account) throws IOException,
             JSONException, OpacErrorException {
+        logInfo("account - start");
         _start();
 
         Document doc = login(account);
@@ -1499,22 +1590,32 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         AccountData adata = new AccountData(account.getId());
         for (Element tr : doc.select(".aDISListe tr")) {
             if (tr.child(0).text().matches(".*F.+llige Geb.+hren.*")) {
+                logInfo("account - pendingFees: %s", tr.child(1).text().trim());
                 adata.setPendingFees(tr.child(1).text().trim());
             }
             if (tr.child(0).text().matches(".*Ausweis g.+ltig bis.*")) {
+                logInfo("account - validUntil: %s", tr.child(1).text().trim());
                 adata.setValidUntil(tr.child(1).text().trim());
             }
         }
         DateTimeFormatter fmt = DateTimeFormat.forPattern("dd.MM.yyyy").withLocale(Locale.GERMAN);
 
-        // Ausleihen
-        Ausleihen ausleihen = getAusleihen(doc);
-        List<LentItem> lent = new ArrayList<>();
+        // Versuch Ausleihen per POST anzuklicken
+        List<NameValuePair> form = extractForm(doc);
+        form.add(new BasicNameValuePair("selected", "ZTEXT       *SZA"));
+        Document adoc = htmlPost(opac_url, form, false);
 
-        if (ausleihen.alink != null) {
-            Document adoc = htmlGet(ausleihen.alink);
-            s_alink = ausleihen.alink;
-            List<NameValuePair> form = new ArrayList<>();
+        // Ausleihen
+        logInfo("account - getAusleihen(doc)");
+        List<LentItem> lent = new ArrayList<>();
+        // Ausleihen ausleihen = null;
+//        Ausleihen ausleihen = getAusleihen(doc);
+
+//        if (ausleihen.alink != null) {
+//            Document adoc = htmlGet(ausleihen.alink);
+//            s_alink = ausleihen.alink;
+//            List<NameValuePair> form = new ArrayList<>();
+            form = new ArrayList<>();
             String prolongTest = null;
             for (Element input : adoc.select("input, select")) {
                 if (!"image".equals(input.attr("type"))
@@ -1533,13 +1634,13 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
             if (prolongTest != null) {
                 form.add(new BasicNameValuePair(prolongTest,
                         "Markierte Titel verlängerbar?"));
-                Document adoc_new = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+                Document adoc_new = htmlPost(opac_url, form, true);
                 if (adoc_new.select(".message h1, .msgpage h1").size() == 0) {
                     adoc = adoc_new;
                 }
             }
-            parseMediaList(adoc, ausleihen.alink, lent, split_title_author);
-            assert (lent.size() == ausleihen.anum);
+            parseMediaList(adoc, null, lent, split_title_author);
+            // assert (lent.size() == ausleihen.anum);
             form = new ArrayList<>();
             boolean cancelButton = false;
             for (Element input : adoc.select("input, select")) {
@@ -1561,10 +1662,10 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                 form.add(new BasicNameValuePair("$Toolbar_0.x", "1"));
                 form.add(new BasicNameValuePair("$Toolbar_0.y", "1"));
             }
-            doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
-        } else {
-            assert (ausleihen.anum == 0);
-        }
+            doc = htmlPost(opac_url, form, true);
+//        } else {
+//            assert (ausleihen.anum == 0);
+//        }
 
         adata.setLent(lent);
 
@@ -1602,7 +1703,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                 adata.setWarning("Beim Abrufen der Reservationen ist ein Problem aufgetreten");
             }
 
-            List<NameValuePair> form = new ArrayList<>();
+            form = new ArrayList<>();
             for (Element input : rdoc.select("input, select")) {
                 if (!"image".equals(input.attr("type"))
                         && !"submit".equals(input.attr("type"))
@@ -1621,7 +1722,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                 Element button = rdoc.select("input[value=Abbrechen], input[value*=Übersicht]").first();
                 form.add(new BasicNameValuePair(button.attr("name"), button.attr("value")));
             }
-            htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+            htmlPost(opac_url, form, true);
         }
 
         assert (res.size() == reservierungen.rnum);
@@ -1843,8 +1944,10 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                 } catch (Exception e) {
 
                 }
-                item.setProlongData(
-                        tr.select("input[type=checkbox]").attr("name") + "|" + alink);
+                Elements checkbox = tr.select("input[type=checkbox]");
+                String checkboxName = checkbox.attr("name");
+                item.setProlongData(checkboxName);
+                        // tr.select("input[type=checkbox]").attr("name") + "|" + alink);
             }
 
             lent.add(item);
@@ -2020,7 +2123,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         form.add(new BasicNameValuePair(inputSend.attr("name"), inputSend
                 .attr("value")));
 
-        doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+        doc = htmlPost(opac_url, form, true);
 
         if (doc.select(".message h1, .alert, .msgpage h1").size() > 0) {
             String msg = doc.select(".message h1, .alert, .msgpage h1").text().trim();
@@ -2033,7 +2136,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                             .attr("value")));
                 }
             }
-            doc = htmlPost(opac_url + ";jsessionid=" + s_sid, form);
+            doc = htmlPost(opac_url, form, true);
             if (!msg.contains("Sie sind angemeldet") && !msg.contains("jetzt angemeldet")) {
                 throw new OpacErrorException(msg);
             }
@@ -2247,5 +2350,12 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
         }
         String msg = String.format(format, args);
         LOGGER.log(Level.INFO, msg);
+    }
+    private static void logFine(String format, Object... args) {
+        if (!LOGGER.isLoggable(Level.FINE)) {
+            return;
+        }
+        String msg = String.format(format, args);
+        LOGGER.log(Level.FINE, msg);
     }
 }
