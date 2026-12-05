@@ -1,7 +1,8 @@
 apply plugin: 'groovy'
 
 repositories {
-    jcenter()
+    gradlePluginPortal()
+    mavenCentral()
 }
 
 dependencies {

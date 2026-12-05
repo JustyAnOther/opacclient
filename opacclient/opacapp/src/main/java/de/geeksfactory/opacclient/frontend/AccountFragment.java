@@ -107,12 +107,11 @@ import de.geeksfactory.opacclient.reminder.ReminderHelper;
 import de.geeksfactory.opacclient.reminder.SyncAccountJob;
 import de.geeksfactory.opacclient.storage.AccountDataSource;
 import de.geeksfactory.opacclient.storage.HistoryDataSource;
+import androidx.recyclerview.widget.ConcatAdapter;
 import de.geeksfactory.opacclient.storage.PreferenceDataSource;
 import de.geeksfactory.opacclient.ui.AccountDividerItemDecoration;
+import de.geeksfactory.opacclient.ui.SingleViewAdapter;
 import de.geeksfactory.opacclient.utils.ErrorReporter;
-import su.j2e.rvjoiner.JoinableAdapter;
-import su.j2e.rvjoiner.JoinableLayout;
-import su.j2e.rvjoiner.RvJoiner;
 
 public class AccountFragment extends Fragment implements
         AccountSelectedListener, LentAdapter.Callback, ReservationsAdapter.Callback {
@@ -143,8 +142,8 @@ public class AccountFragment extends Fragment implements
     private long refreshtime;
     private boolean fromcache;
     private boolean supported = true;
-    private JoinableLayout lentEmpty;
-    private JoinableLayout reservationsEmpty;
+    private SingleViewAdapter lentEmpty;
+    private SingleViewAdapter reservationsEmpty;
     private TextView tvLentEmpty;
     private TextView tvReservationsEmpty;
     protected static Set<Class<? extends OpacApi>> HELP_WANTED_APIS = new HashSet<>();
@@ -226,12 +225,12 @@ public class AccountFragment extends Fragment implements
             RecyclerView rvLent = view.findViewById(R.id.rvLent);
             rvLent.setLayoutManager(new LinearLayoutManager(getActivity()));
             rvLent.setAdapter(lentAdapter);
-            rvLent.addItemDecoration(new AccountDividerItemDecoration(getContext(), null));
+            rvLent.addItemDecoration(new AccountDividerItemDecoration(getContext()));
 
             RecyclerView rvReservations = view.findViewById(R.id.rvReservations);
             rvReservations.setLayoutManager(new LinearLayoutManager(getActivity()));
             rvReservations.setAdapter(resAdapter);
-            rvReservations.addItemDecoration(new AccountDividerItemDecoration(getContext(), null));
+            rvReservations.addItemDecoration(new AccountDividerItemDecoration(getContext()));
 
             findHeaderViews(view);
             findErrorWarningViews(view);
@@ -242,31 +241,30 @@ public class AccountFragment extends Fragment implements
             // phone
             RecyclerView rv = view.findViewById(R.id.rvAccountData);
             rv.setLayoutManager(new LinearLayoutManager(getActivity()));
-            RvJoiner joiner = new RvJoiner();
-            rv.addItemDecoration(new AccountDividerItemDecoration(getContext(), joiner));
+            rv.addItemDecoration(new AccountDividerItemDecoration(getContext()));
 
-            joiner.add(new JoinableLayout(R.layout.account_header, new JoinableLayout.Callback() {
-                @Override
-                public void onInflateComplete(View view, ViewGroup parent) {
-                    findHeaderViews(view);
-                    if (accountData != null) {
-                        new Handler().post(() -> display(accountData, fromcache));
-                    }
-                }
-            }));
-            joiner.add(
-                    new JoinableLayout(R.layout.account_error_warning,
-                            new JoinableLayout.Callback() {
-                                @Override
-                                public void onInflateComplete(View view, ViewGroup parent) {
-                                    findErrorWarningViews(view);
-                                    if (accountData != null) {
-                                        new Handler().post(() -> display(accountData, fromcache));
-                                    }
-                                }
-                            }));
-            joiner.add(
-                    new JoinableLayout(R.layout.account_header_lent, new JoinableLayout.Callback() {
+            SingleViewAdapter headerAdapter = new SingleViewAdapter(R.layout.account_header,
+                    new SingleViewAdapter.Callback() {
+                        @Override
+                        public void onInflateComplete(View view, ViewGroup parent) {
+                            findHeaderViews(view);
+                            if (accountData != null) {
+                                new Handler().post(() -> display(accountData, fromcache));
+                            }
+                        }
+                    });
+            SingleViewAdapter errorWarningAdapter = new SingleViewAdapter(R.layout.account_error_warning,
+                    new SingleViewAdapter.Callback() {
+                        @Override
+                        public void onInflateComplete(View view, ViewGroup parent) {
+                            findErrorWarningViews(view);
+                            if (accountData != null) {
+                                new Handler().post(() -> display(accountData, fromcache));
+                            }
+                        }
+                    });
+            SingleViewAdapter lentHeaderAdapter = new SingleViewAdapter(R.layout.account_header_lent,
+                    new SingleViewAdapter.Callback() {
                         @Override
                         public void onInflateComplete(View view, ViewGroup parent) {
                             findLentHeader(view);
@@ -274,28 +272,37 @@ public class AccountFragment extends Fragment implements
                                 new Handler().post(() -> display(accountData, fromcache));
                             }
                         }
-                    }));
-            lentEmpty = new JoinableLayout(R.layout.listitem_account_empty_lent);
-            joiner.add(lentEmpty);
-            joiner.add(new JoinableAdapter(lentAdapter));
-            joiner.add(new JoinableLayout(R.layout.account_header_reservations,
-                    new JoinableLayout.Callback() {
+                    });
+            lentEmpty = new SingleViewAdapter(R.layout.listitem_account_empty_lent);
+            SingleViewAdapter resHeaderAdapter = new SingleViewAdapter(R.layout.account_header_reservations,
+                    new SingleViewAdapter.Callback() {
                         @Override
                         public void onInflateComplete(View view, ViewGroup parent) {
                             findResHeader(view);
                         }
-                    }));
-            joiner.add(new JoinableAdapter(resAdapter));
-            reservationsEmpty = new JoinableLayout(R.layout.listitem_account_empty_reservations);
-            joiner.add(reservationsEmpty);
-            joiner.add(new JoinableLayout(R.layout.account_footer, new JoinableLayout.Callback() {
-                @Override
-                public void onInflateComplete(View view, ViewGroup parent) {
-                    findFooterViews(view);
-                }
-            }));
+                    });
+            reservationsEmpty = new SingleViewAdapter(R.layout.listitem_account_empty_reservations);
+            SingleViewAdapter footerAdapter = new SingleViewAdapter(R.layout.account_footer,
+                    new SingleViewAdapter.Callback() {
+                        @Override
+                        public void onInflateComplete(View view, ViewGroup parent) {
+                            findFooterViews(view);
+                        }
+                    });
 
-            rv.setAdapter(joiner.getAdapter());
+            ConcatAdapter concatAdapter = new ConcatAdapter(
+                    headerAdapter,
+                    errorWarningAdapter,
+                    lentHeaderAdapter,
+                    lentEmpty,
+                    lentAdapter,
+                    resHeaderAdapter,
+                    resAdapter,
+                    reservationsEmpty,
+                    footerAdapter
+            );
+
+            rv.setAdapter(concatAdapter);
         }
     }
 
