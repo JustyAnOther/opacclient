@@ -1,6 +1,9 @@
 apply plugin: 'java'
 
 sourceSets {
+    main {
+        java.srcDirs = []
+    }
     unitTest {
         java.srcDir file('src/main/java')
     }
@@ -12,16 +15,15 @@ configurations {
 }
 
 dependencies {
-    implementation project(':libopac')
+    unitTestImplementation project(':libopac')
 // Other
-    implementation 'junit:junit:4.13'
-    implementation 'org.bouncycastle:bcprov-jdk15on:1.65.01'
-    implementation 'org.jsoup:jsoup:1.13.1'
-// Unit testing
     unitTestImplementation 'junit:junit:4.13'
+    unitTestImplementation 'org.bouncycastle:bcprov-jdk15on:1.65.01'
+    unitTestImplementation 'org.jsoup:jsoup:1.13.1'
 }
 
-task unitTest(type: Test, dependsOn: assemble) {
+tasks.register('unitTest', Test) {
+    dependsOn assemble
     description = "run unit tests"
     testClassesDirs = project.sourceSets.unitTest.output.classesDirs
     classpath = project.sourceSets.unitTest.runtimeClasspath

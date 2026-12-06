@@ -34,6 +34,11 @@
 # Joda Time
 -dontwarn com.google.**
 -keep class com.google.** { *; }
+-dontwarn org.joda.convert.**
+
+# AndroidX Window
+-dontwarn androidx.window.extensions.**
+-dontwarn androidx.window.sidecar.**
 
 # OkHttp3
 -keep class okio.** { *; }
