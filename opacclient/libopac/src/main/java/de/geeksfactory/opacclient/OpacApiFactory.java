@@ -19,32 +19,7 @@
 package de.geeksfactory.opacclient;
 
 import de.geeksfactory.opacclient.apis.Adis;
-import de.geeksfactory.opacclient.apis.Arena;
-import de.geeksfactory.opacclient.apis.BIB2;
-import de.geeksfactory.opacclient.apis.BiBer1992;
-import de.geeksfactory.opacclient.apis.Bibliotheca;
-import de.geeksfactory.opacclient.apis.Heidi;
-import de.geeksfactory.opacclient.apis.IOpac;
-import de.geeksfactory.opacclient.apis.Koha;
-import de.geeksfactory.opacclient.apis.Lissy;
-import de.geeksfactory.opacclient.apis.Littera;
-import de.geeksfactory.opacclient.apis.NetBiblio;
 import de.geeksfactory.opacclient.apis.OpacApi;
-import de.geeksfactory.opacclient.apis.OpenAccountScraper;
-import de.geeksfactory.opacclient.apis.OpenSearch;
-import de.geeksfactory.opacclient.apis.PicaLBS;
-import de.geeksfactory.opacclient.apis.PicaOld;
-import de.geeksfactory.opacclient.apis.Primo;
-import de.geeksfactory.opacclient.apis.SISIS;
-import de.geeksfactory.opacclient.apis.SLIM;
-import de.geeksfactory.opacclient.apis.SLUB;
-import de.geeksfactory.opacclient.apis.SRU;
-import de.geeksfactory.opacclient.apis.TestApi;
-import de.geeksfactory.opacclient.apis.TouchPoint;
-import de.geeksfactory.opacclient.apis.VuFind;
-import de.geeksfactory.opacclient.apis.WebOpacNet;
-import de.geeksfactory.opacclient.apis.WinBiap;
-import de.geeksfactory.opacclient.apis.Zones;
 import de.geeksfactory.opacclient.i18n.DummyStringProvider;
 import de.geeksfactory.opacclient.i18n.StringProvider;
 import de.geeksfactory.opacclient.networking.HttpClientFactory;
@@ -107,68 +82,8 @@ public class OpacApiFactory {
             String lang, ReportHandler reportHandler, boolean debug,
             CoverDownloadStrategy coverDownloadStrategy) {
         OpacApi newApiInstance;
-        if (lib.getApi().equals("bibliotheca")) {
-            newApiInstance = new Bibliotheca();
-        } else if (lib.getApi().equals("sisis")) {
-            newApiInstance = new SISIS();
-        } else if (lib.getApi().equals("zones")) {
-            newApiInstance = new Zones();
-        } else if (lib.getApi().equals("biber1992")) {
-            newApiInstance = new BiBer1992();
-        } else if (lib.getApi().equals("pica")) {
-            switch (lib.getData().optString("account_system", "")) {
-                case "lbs":
-                    newApiInstance = new PicaLBS();
-                    break;
-                case "default":
-                    newApiInstance = new PicaOld();
-                    break;
-                default:
-                    newApiInstance = new PicaOld();
-                    break;
-            }
-        } else if (lib.getApi().equals("iopac")) {
-            newApiInstance = new IOpac();
-        } else if (lib.getApi().equals("adis")) {
+        if (lib.getApi().equals("adis")) {
             newApiInstance = new Adis();
-        } else if (lib.getApi().equals("sru")) {
-            newApiInstance = new SRU();
-        } else if (lib.getApi().equals("primo")) {
-            newApiInstance = new Primo();
-        } else if (lib.getApi().equals("vufind")) {
-            newApiInstance = new VuFind();
-        } else if (lib.getApi().equals("webopac.net")) {
-            newApiInstance = new WebOpacNet();
-        } else if (lib.getApi().equals("web-opac.at") || lib.getApi().equals("littera")) {
-            newApiInstance = new Littera();
-        } else if (lib.getApi().equals("winbiap")) {
-            newApiInstance = new WinBiap();
-        } else if (lib.getApi().equals("heidi")) {
-            newApiInstance = new Heidi();
-        } else if (lib.getApi().equals("touchpoint")) {
-            newApiInstance = new TouchPoint();
-        } else if (lib.getApi().equals("open")) {
-            if (lib.isAccountSupported() && lib.isSupportContract()) {
-                newApiInstance = new OpenAccountScraper(coverDownloadStrategy);
-            } else {
-                newApiInstance = new OpenSearch(coverDownloadStrategy);
-            }
-        } else if (lib.getApi().equals("koha")) {
-            newApiInstance = new Koha();
-        } else if (lib.getApi().equals("lissy")) {
-            newApiInstance = new Lissy();
-        } else if (lib.getApi().equals("netbiblio")) {
-            newApiInstance = new NetBiblio();
-        } else if (lib.getApi().equals("slub")) {
-            newApiInstance = new SLUB();
-        } else if (lib.getApi().equals("arena")) {
-            newApiInstance = new Arena();
-        } else if (lib.getApi().equals("slim")) {
-            newApiInstance = new SLIM();
-        } else if (lib.getApi().equals("bib2")) {
-            newApiInstance = new BIB2();
-        } else if (lib.getApi().equals("test")) {
-            newApiInstance = new TestApi();
         } else {
             return null;
         }
