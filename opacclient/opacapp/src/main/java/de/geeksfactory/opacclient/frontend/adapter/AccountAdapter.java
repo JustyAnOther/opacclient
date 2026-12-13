@@ -12,16 +12,28 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-import com.bumptech.glide.Glide;
-import com.bumptech.glide.load.model.stream.BaseGlideUrlLoader;
-import com.bumptech.glide.load.resource.drawable.GlideDrawable;
-import com.bumptech.glide.request.RequestListener;
-import com.bumptech.glide.request.target.Target;
-
-import java.util.List;
-
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.vectordrawable.graphics.drawable.VectorDrawableCompat;
+
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.Options;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.load.model.GlideUrl;
+import com.bumptech.glide.load.model.ModelLoader;
+import com.bumptech.glide.load.model.ModelLoaderFactory;
+import com.bumptech.glide.load.model.MultiModelLoaderFactory;
+import com.bumptech.glide.load.model.stream.BaseGlideUrlLoader;
+import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.RequestOptions;
+import com.bumptech.glide.request.target.Target;
+
+import java.io.InputStream;
+import java.util.List;
+
 import de.geeksfactory.opacclient.R;
 import de.geeksfactory.opacclient.apis.OpacApi;
 import de.geeksfactory.opacclient.frontend.ResultsAdapter;
@@ -91,16 +103,16 @@ public abstract class AccountAdapter<I extends AccountItem, VH extends AccountAd
         public ViewHolder(View itemView) {
             super(itemView);
             this.context = itemView.getContext();
-            tvTitleAndAuthor = (TextView) itemView.findViewById(R.id.tvTitleAndAuthor);
-            tvStatus = (TextView) itemView.findViewById(R.id.tvStatus);
-            tvBranch = (TextView) itemView.findViewById(R.id.tvBranch);
+            tvTitleAndAuthor = itemView.findViewById(R.id.tvTitleAndAuthor);
+            tvStatus = itemView.findViewById(R.id.tvStatus);
+            tvBranch = itemView.findViewById(R.id.tvBranch);
             vStatusColor = itemView.findViewById(R.id.vStatusColor);
-            ivProlong = (ImageButton) itemView.findViewById(R.id.ivProlong);
-            ivDownload = (ImageButton) itemView.findViewById(R.id.ivDownload);
-            ivCancel = (ImageButton) itemView.findViewById(R.id.ivCancel);
-            ivBooking = (ImageButton) itemView.findViewById(R.id.ivBooking);
-            ivCover = (ImageView) itemView.findViewById(R.id.ivCover);
-            ivMediaType = (ImageView) itemView.findViewById(R.id.ivMediaType);
+            ivProlong = itemView.findViewById(R.id.ivProlong);
+            ivDownload = itemView.findViewById(R.id.ivDownload);
+            ivCancel = itemView.findViewById(R.id.ivCancel);
+            ivBooking = itemView.findViewById(R.id.ivBooking);
+            ivCover = itemView.findViewById(R.id.ivCover);
+            ivMediaType = itemView.findViewById(R.id.ivMediaType);
 
             TypedArray a =
                     context.obtainStyledAttributes(new int[]{android.R.attr.textColorPrimary});
@@ -118,7 +130,7 @@ public abstract class AccountAdapter<I extends AccountItem, VH extends AccountAd
                 if (!TextUtils.isEmpty(item.getAuthor())) builder.append(". ");
             }
             if (!TextUtils.isEmpty(item.getAuthor())) {
-                builder.append(item.getAuthor().split("¬\\[",2)[0]);
+                builder.append(item.getAuthor().split("¬\\[", 2)[0]);
             }
             setTextOrHide(builder, tvTitleAndAuthor);
 
@@ -143,21 +155,24 @@ public abstract class AccountAdapter<I extends AccountItem, VH extends AccountAd
             } else {
                 Drawable loading = VectorDrawableCompat
                         .create(context.getResources(), R.drawable.ic_loading, null);
-                Glide.with(context).using(new ISBNToolsUrlLoader(context))
+                RequestOptions options = new RequestOptions()
+                        .placeholder(loading);
+
+                Glide.with(context)
                      .load(item.getCover())
-                     .placeholder(loading)
-                     .crossFade()
-                     .listener(new RequestListener<String, GlideDrawable>() {
+                     .apply(options)
+                     .transition(DrawableTransitionOptions.withCrossFade())
+                     .listener(new RequestListener<Drawable>() {
                          @Override
-                         public boolean onException(Exception e, String model,
-                                 Target<GlideDrawable> target, boolean isFirstResource) {
+                         public boolean onLoadFailed(@Nullable GlideException e, Object model,
+                                 Target<Drawable> target, boolean isFirstResource) {
                              showMediaTypeIcon(item);
                              return true;
                          }
 
                          @Override
-                         public boolean onResourceReady(GlideDrawable resource, String model,
-                                 Target<GlideDrawable> target, boolean isFromMemoryCache,
+                         public boolean onResourceReady(Drawable resource, Object model,
+                                 Target<Drawable> target, DataSource dataSource,
                                  boolean isFirstResource) {
                              return false;
                          }
@@ -168,11 +183,10 @@ public abstract class AccountAdapter<I extends AccountItem, VH extends AccountAd
 
         private void showMediaTypeIcon(I item) {
             ivCover.setVisibility(View.GONE);
-            Glide.clear(ivCover);
+            Glide.with(context).clear(ivCover);
             if (item.getMediaType() != null) {
                 ivMediaType.setImageResource(
-                        ResultsAdapter.getResourceByMediaType(item.getMediaType
-                                ()));
+                        ResultsAdapter.getResourceByMediaType(item.getMediaType()));
                 ivMediaType.setContentDescription(sp.getMediaTypeName(item.getMediaType()));
                 ivMediaType.setVisibility(View.VISIBLE);
             } else {
@@ -198,15 +212,35 @@ public abstract class AccountAdapter<I extends AccountItem, VH extends AccountAd
         }
     }
 
-
-    private static class ISBNToolsUrlLoader extends BaseGlideUrlLoader<String> {
-        public ISBNToolsUrlLoader(Context context) {
-            super(context);
+    public static class ISBNToolsUrlLoader extends BaseGlideUrlLoader<String> {
+        public ISBNToolsUrlLoader(ModelLoader<GlideUrl, InputStream> concreteLoader) {
+            super(concreteLoader);
         }
 
         @Override
-        protected String getUrl(String url, int width, int height) {
+        protected String getUrl(String url, int width, int height, Options options) {
             return ISBNTools.getBestSizeCoverUrl(url, width, height);
+        }
+
+        @Override
+        public boolean handles(@NonNull String model) {
+            return !TextUtils.isEmpty(model);
+        }
+
+        public static class Factory implements ModelLoaderFactory<String, InputStream> {
+            @NonNull
+            @Override
+            public ModelLoader<String, InputStream> build(
+                    @NonNull MultiModelLoaderFactory multiFactory) {
+                ModelLoader<GlideUrl, InputStream> loader =
+                        multiFactory.build(GlideUrl.class, InputStream.class);
+                return new ISBNToolsUrlLoader(loader);
+            }
+
+            @Override
+            public void teardown() {
+                // Nichts freizugeben
+            }
         }
     }
 }

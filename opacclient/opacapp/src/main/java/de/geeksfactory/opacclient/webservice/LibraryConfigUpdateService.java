@@ -36,7 +36,7 @@ import de.geeksfactory.opacclient.OpacClient;
 import de.geeksfactory.opacclient.storage.JsonSearchFieldDataSource;
 import de.geeksfactory.opacclient.storage.PreferenceDataSource;
 import de.geeksfactory.opacclient.utils.ErrorReporter;
-import io.sentry.core.Sentry;
+import io.sentry.Sentry;
 
 public class LibraryConfigUpdateService extends IntentService {
     private static final String NAME = "LibraryConfigUpdateService";

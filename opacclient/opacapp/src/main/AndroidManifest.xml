@@ -196,11 +196,11 @@
             android:name="de.geeksfactory.opacclient.storage.HistoryContentProvider"
             android:authorities="${applicationId}.historyprovider"
             android:exported="false"/>
-
+        <!-- Glide v4 per Annotation
         <meta-data
             android:name="de.geeksfactory.opacclient.networking.CustomSSLGlideModule"
             android:value="GlideModule" />
-
+        -->
         <meta-data
             android:name="io.sentry.auto-init"
             android:value="false" />

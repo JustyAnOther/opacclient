@@ -31,7 +31,7 @@ import de.geeksfactory.opacclient.objects.Copy;
 import de.geeksfactory.opacclient.objects.DetailedItem;
 import de.geeksfactory.opacclient.objects.LentItem;
 import de.geeksfactory.opacclient.objects.ReservedItem;
-import java8.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletableFuture;
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
 
@@ -1111,7 +1111,7 @@ public class OpenAccountScraper extends OpenSearch {
             }
             CompletableFuture
                     .allOf(futures
-                            .toArray(new java8.util.concurrent.CompletableFuture[futures.size()]))
+                            .toArray(new java.util.concurrent.CompletableFuture[futures.size()]))
                     .join();
         }
     }

@@ -77,7 +77,6 @@ import de.geeksfactory.opacclient.OpacClient;
 import de.geeksfactory.opacclient.R;
 import de.geeksfactory.opacclient.apis.EbookServiceApi;
 import de.geeksfactory.opacclient.apis.EbookServiceApi.BookingResult;
-import de.geeksfactory.opacclient.apis.Littera;
 import de.geeksfactory.opacclient.apis.OpacApi;
 import de.geeksfactory.opacclient.apis.OpacApi.CancelResult;
 import de.geeksfactory.opacclient.apis.OpacApi.MultiStepResult;
@@ -85,9 +84,6 @@ import de.geeksfactory.opacclient.apis.OpacApi.OpacErrorException;
 import de.geeksfactory.opacclient.apis.OpacApi.ProlongAllResult;
 import de.geeksfactory.opacclient.apis.OpacApi.ProlongResult;
 import de.geeksfactory.opacclient.apis.OpacApi.ReservationResult;
-import de.geeksfactory.opacclient.apis.Primo;
-import de.geeksfactory.opacclient.apis.VuFind;
-import de.geeksfactory.opacclient.apis.Zones;
 import de.geeksfactory.opacclient.frontend.MultiStepResultHelper.Callback;
 import de.geeksfactory.opacclient.frontend.MultiStepResultHelper.StepTask;
 import de.geeksfactory.opacclient.frontend.OpacActivity.AccountSelectedListener;
@@ -149,10 +145,7 @@ public class AccountFragment extends Fragment implements
     protected static Set<Class<? extends OpacApi>> HELP_WANTED_APIS = new HashSet<>();
 
     static {
-        HELP_WANTED_APIS.add(Littera.class);
-        HELP_WANTED_APIS.add(Primo.class);
-        HELP_WANTED_APIS.add(VuFind.class);
-        HELP_WANTED_APIS.add(Zones.class); // Zones 1.8
+        // HELP_WANTED_APIS.add(....class);
     }
 
     @Override
