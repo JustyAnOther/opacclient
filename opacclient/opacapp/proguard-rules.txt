@@ -30,6 +30,7 @@
 -keepattributes LineNumberTable,SourceFile
 -dontwarn org.slf4j.**
 -dontwarn javax.**
+-dontwarn androidx.compose.**
 
 # Joda Time
 -dontwarn com.google.**
@@ -60,3 +61,7 @@
 # https://github.com/streamsupport/streamsupport/blob/master/streamsupport-pro/streamsupport.pro
 -keep class java8.** { *; }
 -dontwarn java8.**
+
+# JSpecify annotations (e.g. from jsoup)
+-dontwarn org.jspecify.annotations.**
+
