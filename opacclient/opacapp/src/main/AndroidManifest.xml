@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    package="de.geeksfactory.opacclient">
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -197,11 +196,11 @@
             android:name="de.geeksfactory.opacclient.storage.HistoryContentProvider"
             android:authorities="${applicationId}.historyprovider"
             android:exported="false"/>
-
+        <!-- Glide v4 per Annotation
         <meta-data
             android:name="de.geeksfactory.opacclient.networking.CustomSSLGlideModule"
             android:value="GlideModule" />
-
+        -->
         <meta-data
             android:name="io.sentry.auto-init"
             android:value="false" />

@@ -1181,7 +1181,9 @@ public class StarredFragment extends Fragment implements
             if (currentFilterBranchId != 0) {
                 editor.putInt(STATE_FILTER_BRANCH, currentFilterBranchId);
             }
-            if (currentFilterMediaType != null) {
+            if (currentFilterMediaType == null) {
+                editor.remove(STATE_FILTER_MEDIATYPE);
+            } else {
                 editor.putString(STATE_FILTER_MEDIATYPE, currentFilterMediaType.name());
             }
 

@@ -1,29 +1,35 @@
-apply plugin: 'java'
+plugins {
+    id 'java'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
 
 sourceSets {
+    main {
+        java.srcDirs = []
+    }
     unitTest {
         java.srcDir file('src/main/java')
     }
 }
 
-configurations {
-    unitTestCompile.extendsFrom runtime
-    unitTestRuntime.extendsFrom unitTestCompile
-}
-
 dependencies {
-    implementation project(':libopac')
-// Other
-    implementation 'junit:junit:4.13'
-    implementation 'org.bouncycastle:bcprov-jdk15on:1.65.01'
-    implementation 'org.jsoup:jsoup:1.13.1'
-// Unit testing
-    unitTestImplementation 'junit:junit:4.13'
+    unitTestImplementation project(':libopac')
+
+    // Other
+    unitTestImplementation 'junit:junit:4.13.2'
+    unitTestImplementation 'org.bouncycastle:bcprov-jdk15on:1.65.01'
+    unitTestImplementation 'org.jsoup:jsoup:1.13.1'
 }
 
-task unitTest(type: Test, dependsOn: assemble) {
+tasks.register('unitTest', Test) {
+    dependsOn assemble
     description = "run unit tests"
-    testClassesDirs = project.sourceSets.unitTest.output.classesDirs
-    classpath = project.sourceSets.unitTest.runtimeClasspath
+    testClassesDirs = sourceSets.unitTest.output.classesDirs
+    classpath = sourceSets.unitTest.runtimeClasspath
     workingDir = file('../')
 }

@@ -24,7 +24,7 @@ package de.geeksfactory.opacclient.objects;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java8.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Object representing all details of a media item

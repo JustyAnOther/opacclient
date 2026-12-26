@@ -72,18 +72,17 @@ import de.geeksfactory.opacclient.objects.Detail;
 import de.geeksfactory.opacclient.objects.DetailedItem;
 import de.geeksfactory.opacclient.objects.Library;
 import de.geeksfactory.opacclient.objects.SearchResult;
+import androidx.recyclerview.widget.ConcatAdapter;
 import de.geeksfactory.opacclient.storage.AccountDataSource;
 import de.geeksfactory.opacclient.storage.PreferenceDataSource;
 import de.geeksfactory.opacclient.storage.StarDataSource;
 import de.geeksfactory.opacclient.ui.AppCompatProgressDialog;
+import de.geeksfactory.opacclient.ui.SingleViewAdapter;
 import de.geeksfactory.opacclient.ui.WhitenessUtils;
 import de.geeksfactory.opacclient.utils.BitmapUtils;
 import de.geeksfactory.opacclient.utils.CompatibilityUtils;
 import de.geeksfactory.opacclient.utils.ErrorReporter;
 import de.geeksfactory.opacclient.utils.PrintUtils;
-import su.j2e.rvjoiner.JoinableAdapter;
-import su.j2e.rvjoiner.JoinableLayout;
-import su.j2e.rvjoiner.RvJoiner;
 
 /**
  * A fragment representing a single SearchResult detail screen. This fragment is either contained in
@@ -414,15 +413,15 @@ public class SearchResultDetailFragment extends Fragment
         collapsingToolbar.setTitle(getItem().getTitle());
 
         rvDetails.setLayoutManager(new LinearLayoutManager(getActivity()));
-        RvJoiner joiner = new RvJoiner();
+        ConcatAdapter adapter = new ConcatAdapter();
 
-        addSubhead(joiner, R.string.details_head);
-        joiner.add(new JoinableAdapter(new DetailsAdapter(item.getDetails(), getActivity())));
+        addSubhead(adapter, R.string.details_head);
+        adapter.addAdapter(new DetailsAdapter(item.getDetails(), getActivity()));
 
         if (item.getVolumesearch() != null) {
-            addSubhead(joiner, R.string.volumes);
-            joiner.add(new JoinableLayout(
-                    R.layout.listitem_details_volumesearch, new JoinableLayout.Callback() {
+            addSubhead(adapter, R.string.volumes);
+            adapter.addAdapter(new SingleViewAdapter(
+                    R.layout.listitem_details_volumesearch, new SingleViewAdapter.Callback() {
                 @Override
                 public void onInflateComplete(View view, ViewGroup parent) {
                     view.setOnClickListener(new OnClickListener() {
@@ -434,16 +433,16 @@ public class SearchResultDetailFragment extends Fragment
                 }
             }));
         } else if (item.getVolumes().size() > 0) {
-            addSubhead(joiner, R.string.volumes);
-            joiner.add(new JoinableAdapter(new VolumesAdapter(item.getVolumes(), getActivity())));
+            addSubhead(adapter, R.string.volumes);
+            adapter.addAdapter(new VolumesAdapter(item.getVolumes(), getActivity()));
         }
 
         if (item.getCopies().size() != 0) {
-            addSubhead(joiner, R.string.copies_head);
-            joiner.add(new JoinableAdapter(new CopiesAdapter(item.getCopies(), getActivity())));
+            addSubhead(adapter, R.string.copies_head);
+            adapter.addAdapter(new CopiesAdapter(item.getCopies(), getActivity()));
         }
 
-        rvDetails.setAdapter(joiner.getAdapter());
+        rvDetails.setAdapter(adapter);
 
         if (id == null || id.equals("")) {
             id = getItem().getId();
@@ -454,9 +453,9 @@ public class SearchResultDetailFragment extends Fragment
         setProgress(false, true);
     }
 
-    private void addSubhead(RvJoiner joiner, final int text) {
-        joiner.add(new JoinableLayout(
-                R.layout.listitem_details_subhead, new JoinableLayout.Callback() {
+    private void addSubhead(ConcatAdapter adapter, final int text) {
+        adapter.addAdapter(new SingleViewAdapter(
+                R.layout.listitem_details_subhead, new SingleViewAdapter.Callback() {
             @Override
             public void onInflateComplete(View view, ViewGroup parent) {
                 ((TextView) view).setText(text);

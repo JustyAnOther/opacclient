@@ -6,11 +6,12 @@ import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 
+import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 import de.geeksfactory.opacclient.R;
 import de.geeksfactory.opacclient.frontend.adapter.AccountAdapter;
-import su.j2e.rvjoiner.RvJoiner;
 
 /*
  * Copyright (C) 2014 The Android Open Source Project
@@ -28,18 +29,16 @@ import su.j2e.rvjoiner.RvJoiner;
  * limitations under the License.
  */
 public class AccountDividerItemDecoration extends RecyclerView.ItemDecoration {
-    private Drawable mDividerWithInset;
-    private Drawable mDividerWithoutInset;
-    private RvJoiner rvJoiner;
+    private final Drawable mDividerWithInset;
+    private final Drawable mDividerWithoutInset;
 
-    public AccountDividerItemDecoration(Context context, RvJoiner rvJoiner) {
+    public AccountDividerItemDecoration(Context context) {
         mDividerWithInset = ContextCompat.getDrawable(context, R.drawable.list_divider_inset);
         mDividerWithoutInset = ContextCompat.getDrawable(context, R.drawable.list_divider);
-        this.rvJoiner = rvJoiner;
     }
 
     @Override
-    public void onDraw(Canvas c, RecyclerView parent, RecyclerView.State state) {
+    public void onDraw(@NonNull Canvas c, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
         final int left = parent.getPaddingLeft();
         final int right = parent.getWidth() - parent.getPaddingRight();
 
@@ -50,7 +49,6 @@ public class AccountDividerItemDecoration extends RecyclerView.ItemDecoration {
 
             if (!isDecorated(child, parent)) continue;
             if (!(vh instanceof AccountAdapter.ViewHolder)) continue;
-
 
             final RecyclerView.LayoutParams params = (RecyclerView.LayoutParams) child
                     .getLayoutParams();
@@ -68,8 +66,8 @@ public class AccountDividerItemDecoration extends RecyclerView.ItemDecoration {
     }
 
     @Override
-    public void getItemOffsets(Rect outRect, View view, RecyclerView parent, RecyclerView
-            .State state) {
+    public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent,
+            @NonNull RecyclerView.State state) {
         if (isDecorated(view, parent)) {
             outRect.set(0, 0, 0, mDividerWithInset.getIntrinsicHeight());
         }
@@ -78,20 +76,24 @@ public class AccountDividerItemDecoration extends RecyclerView.ItemDecoration {
     private boolean isDecorated(View view, RecyclerView parent) {
         RecyclerView.ViewHolder vh = parent.getChildViewHolder(view);
 
-        if (rvJoiner != null) {
+        if (parent.getAdapter() instanceof ConcatAdapter) {
             if (vh instanceof AccountAdapter.ViewHolder) {
-                RvJoiner.PositionInfo pi =
-                        rvJoiner.getPositionInfo(parent.getChildAdapterPosition(view));
-                return (pi != null && pi.joinable.getAdapter() instanceof AccountAdapter
-                        && pi.realPosition < pi.joinable.getAdapter().getItemCount() - 1);
+                int bindingPos = vh.getBindingAdapterPosition();
+                RecyclerView.Adapter<?> adapter = vh.getBindingAdapter();
+                return (adapter instanceof AccountAdapter
+                        && bindingPos != RecyclerView.NO_POSITION
+                        && bindingPos < adapter.getItemCount() - 1);
             }
             return true;
         } else {
-            View nextView = parent.getChildAt(parent.getChildAdapterPosition(view) + 1);
-            if (nextView != null) {
-                RecyclerView.ViewHolder vh2 = parent.getChildViewHolder(nextView);
-                return vh instanceof AccountAdapter.ViewHolder &&
-                        vh2 instanceof AccountAdapter.ViewHolder;
+            int pos = parent.getChildAdapterPosition(view);
+            if (pos != RecyclerView.NO_POSITION) {
+                View nextView = parent.getChildAt(pos + 1);
+                if (nextView != null) {
+                    RecyclerView.ViewHolder vh2 = parent.getChildViewHolder(nextView);
+                    return vh instanceof AccountAdapter.ViewHolder &&
+                            vh2 instanceof AccountAdapter.ViewHolder;
+                }
             }
         }
         return false;

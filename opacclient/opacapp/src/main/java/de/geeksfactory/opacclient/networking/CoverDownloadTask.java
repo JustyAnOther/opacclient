@@ -15,7 +15,6 @@ import java.io.IOException;
 import java.util.HashSet;
 
 import de.geeksfactory.opacclient.OpacClient;
-import de.geeksfactory.opacclient.apis.ApacheBaseApi;
 import de.geeksfactory.opacclient.apis.OkHttpBaseApi;
 import de.geeksfactory.opacclient.apis.OpacApi;
 import de.geeksfactory.opacclient.objects.CoverHolder;
@@ -130,9 +129,7 @@ public abstract class CoverDownloadTask extends AsyncTask<Void, Integer, CoverHo
         }
         try {
             OpacApi api = ((OpacClient) context.getApplicationContext()).getApi();
-            if (api instanceof ApacheBaseApi) {
-                return getImageApacheClient(((ApacheBaseApi) api).http_client);
-            } else if (api instanceof OkHttpBaseApi) {
+            if (api instanceof OkHttpBaseApi) {
                 return getImageOkHttpClient(((OkHttpBaseApi) api).http_client);
             }
         } catch (OpacClient.LibraryRemovedException e) {

@@ -22,7 +22,7 @@
 package de.geeksfactory.opacclient.objects;
 
 import java.util.List;
-import java8.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletableFuture;
 
 import de.geeksfactory.opacclient.searchfields.SearchQuery;
 

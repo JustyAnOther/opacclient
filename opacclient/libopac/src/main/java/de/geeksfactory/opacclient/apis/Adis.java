@@ -535,10 +535,7 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
                             .attr("value")));
                 }
             }
-
-            String name = getNameToolbarTrefferListe(doc);
-            nvpairs.add(new BasicNameValuePair(name + ".x", "1"));
-            nvpairs.add(new BasicNameValuePair(name + ".y", "1"));
+            nvpairs.add(new BasicNameValuePair("$Toolbar",  "0"));
 
             doc  = htmlPost(opac_url, nvpairs, true);
 
@@ -834,6 +831,11 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
             }
             String desc = tr.child(0).text().trim();
             String value = tr.child(1).text().trim();
+            if (desc.equals("Medienart")) {
+                if ( value.startsWith("[") && value.endsWith("]") ) {
+                    value = value.substring(1, value.length()-1);
+                }
+            }
             if (value.contains("hier klicken") || value.startsWith("zur ") ||
                     desc.contains("URL")) {
                 res.addDetail(new Detail(desc, tr.child(1).select("a").first().absUrl("href")));
@@ -937,7 +939,9 @@ public class Adis extends OkHttpBaseApi implements OpacApi {
             }
         }
 
-        if (doc.select("a:contains(Zitierlink)").size() > 0) {
+        if (doc.select("a:contains(Kopierlink)").size() > 0) {
+            res.setId(doc.select("a:contains(Kopierlink)").attr("href"));
+        } else if (doc.select("a:contains(Zitierlink)").size() > 0) {
             res.setId(doc.select("a:contains(Zitierlink)").attr("href"));
         } else {
             res.setId(""); // null would be overridden by the UI, because there _is_

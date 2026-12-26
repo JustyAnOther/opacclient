@@ -1,13 +1,24 @@
-apply plugin: 'java'
+plugins {
+    id 'java'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
 
 dependencies {
     implementation project(':libopac')
-    implementation 'org.bouncycastle:bcprov-jdk15on:1.65.01'
-    implementation 'org.json:json:20141113'
-}
 
-task run(type: JavaExec) {
-    main = "de.geeksfactory.opacclient.meanings.Main"
+    // Umstellung von bcprov-jdk15on auf bcprov-jdk18on (passend für Java 17)
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
+
+    // Da dieses Modul auf der Desktop-JVM läuft, ist kein Android-Kompatibilitäts-Downgrade nötig
+    implementation 'org.json:json:20260814'}
+
+tasks.register('run', JavaExec) {
+    mainClass = "de.geeksfactory.opacclient.meanings.Main"
     classpath = sourceSets.main.runtimeClasspath
     standardInput = System.in
 }
